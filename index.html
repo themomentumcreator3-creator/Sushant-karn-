@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gemini Pro Photo Editor 🎨</title>
+<style>
+  body { 
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    padding: 15px; 
+    background: #0f0f12; 
+    color: white;
+    margin: 0;
+  }
+  h2 {
+    margin: 10px 0;
+    font-size: 22px;
+    background: linear-gradient(45deg, #a29bfe, #6c63ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .editor-container { 
+    background: #161622; 
+    padding: 15px; 
+    border-radius: 16px; 
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+    text-align: center; 
+    max-width: 1200px; 
+    width: 100%; 
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 15px;
+    box-sizing: border-box;
+  }
+  @media(min-width: 768px) {
+    .editor-container { grid-template-columns: 1.1fr 0.9fr; }
+  }
+  .preview-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #0d0d12;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid #252538;
+  }
+  canvas { 
+    max-width: 100%; 
+    max-height: 65vh;
+    border: 2px dashed #6c63ff; 
+    border-radius: 8px;
+    background: #08080b;
+  }
+  .controls-panel {
+    max-height: 75vh;
+    overflow-y: auto;
+    padding-right: 8px;
+    text-align: left;
+  }
+  /* Custom scrollbar for control panel */
+  .controls-panel::-webkit-scrollbar {
+    width: 6px;
+  }
+  .controls-panel::-webkit-scrollbar-thumb {
+    background: #3d3d5c;
+    border-radius: 4px;
+  }
+  .control-section {
+    background: #1f1f30;
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    border-left: 4px solid #6c63ff;
+  }
+  .control-section h3 {
+    margin-top: 0;
+    margin-bottom: 10px;
+    font-size: 14px;
+    color: #a29bfe;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .grid-inputs {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  @media(min-width: 450px) {
+    .grid-inputs { grid-template-columns: 1fr 1fr; }
+  }
+  .slider-group { 
+    display: flex; 
+    flex-direction: column; 
+    font-size: 12px; 
+    background: #11111a;
+    padding: 6px 10px;
+    border-radius: 6px;
+  }
+  .slider-group label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 3px;
+    color: #b3b3cc;
+  }
+  .slider-group span {
+    color: #6c63ff;
+    font-weight: bold;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #6c63ff;
+    cursor: pointer;
+    margin: 4px 0;
+  }
+  input[type="text"], select, input[type="color"] {
+    width: 100%;
+    padding: 8px;
+    background: #11111a;
+    border: 1px solid #2d2d44;
+    color: white;
+    border-radius: 6px;
+    box-sizing: border-box;
+    font-size: 13px;
+  }
+  input[type="color"] {
+    height: 34px;
+    padding: 2px;
+    cursor: pointer;
+  }
+  .btn-container {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  button, input[type="file"]::file-selector-button { 
+    flex: 1;
+    padding: 10px; 
+    cursor: pointer; 
+    border: none; 
+    background: #6c63ff; 
+    color: white; 
+    border-radius: 8px; 
+    font-weight: bold;
+    font-size: 13px;
+    transition: 0.2s;
+  }
+  button:hover, input[type="file"]::file-selector-button:hover { 
+    background: #5750d1; 
+  }
+  #btn-download { background: #00b894; }
+  #btn-download:hover { background: #009678; }
+  #btn-reset { background: #ff7675; }
+  #btn-reset:hover { background: #d63031; }
+</style>
+</head>
+<body>
+
+<h2>Gemini Pro Photo Studio 📸</h2>
+<div class="editor-container">
+  
+  <!-- Preview Panel (Left) -->
+  <div class="preview-panel">
+    <input type="file" id="upload" accept="image/*" style="width: 100%; margin-bottom: 12px;">
+    <canvas id="canvas"></canvas>
+    
+    <div class="btn-container" style="width: 100%;">
+      <button id="btn-reset">Reset All 🔄</button>
+      <button id="btn-download">Download Image 💾</button>
+    </div>
+  </div>
+  
+  <!-- Controls Panel (Right) -->
+  <div class="controls-panel">
+    
+    <!-- Section 1: Light Adjustments -->
+    <div class="control-section">
+      <h3>Light (Lightroom Essentials)</h3>
+      <div class="grid-inputs">
+        <div class="slider-group">
+          <label>Brightness: <span id="brightVal">100</span>%</label>
+          <input type="range" id="brightness" min="0" max="200" value="100" data-unit="%">
+        </div>
+        <div class="slider-group">
+          <label>Contrast: <span id="contrastVal">100</span>%</label>
+          <input type="range" id="contrast" min="0" max="200" value="100" data-unit="%">
+        </div>
+        <div class="slider-group">
+          <label>Vignette: <span id="vignetteVal">0</span>%</label>
+          <input type="range" id="vignette" min="0" max="100" value="0" data-unit="%">
+        </div>
+        <div class="slider-group">
+          <label>Blur / Soft Focus: <span id="blurVal">0</span>px</label>
+          <input type="range" id="blur" min="0" max="20" value="0" data-unit="px">
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 2: Color & White Balance -->
+    <div class="control-section" style="border-left-color: #f1c40f;">
+      <h3>Color & White Balance</h3>
+      <div class="grid-inputs">
+        <div class="slider-group">
+          <label>Temp (Blue/Gold): <span id="tempVal">0</span></label>
+          <input type="range" id="temperature" min="-50" max="50" value="0">
+        </div>
+        <div class="slider-group">
+          <label>Tint (Green/Magenta): <span id="tintVal">0</span></label>
+          <input type="range" id="tint" min="-50" max="50" value="0">
+        </div>
+        <div class="slider-group">
+          <label>Saturation: <span id="saturateVal">100</span>%</label>
+          <input type="range" id="saturation" min="0" max="200" value="100" data-unit="%">
+        </div>
+        <div class="slider-group">
+          <label>Hue Shift: <span id="hueVal">0</span>°</label>
+          <input type="range" id="hueRotate" min="0" max="360" value="0" data-unit="°">
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 3: Creative Effects -->
+    <div class="control-section" style="border-left-color: #e74c3c;">
+      <h3>Creative Effects</h3>
+      <div class="grid-inputs">
+        <div class="slider-group">
+          <label>B&W (Grayscale): <span id="bwVal">0</span>%</label>
+          <input type="range" id="grayscale" min="0" max="100" value="0" data-unit="%">
+        </div>
+        <div class="slider-group">
+          <label>Sepia (Vintage): <span id="vintageVal">0</span>%</label>
+          <input type="range" id="sepia" min="0" max="100" value="0" data-unit="%">
+        </div>
+        <div class="slider-group" style="grid-column: span 2;">
+          <label>Canvas Geometry Rotate: <span id="rotateVal">0</span>°</label>
+          <input type="range" id="rotation" min="0" max="360" value="0" data-unit="°">
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 4: Advanced Masking System -->
+    <div class="control-section" style="border-left-color: #00cec9;">
+      <h3>Lightroom Smart Masking</h3>
+      <div class="grid-inputs">
+        <div class="slider-group" style="grid-column: span 2;">
+          <label>Select Mask Type</label>
+          <select id="maskType">
+            <option value="none">No Mask Layer (Off)</option>
+            <option value="circle">Radial Spotlight Mask</option>
+            <option value="linear">Linear Gradient Mask</option>
+          </select>
+        </div>
+        <div class="slider-group">
+          <label>Position X / Pivot: <span id="maskXVal">50</span>%</label>
+          <input type="range" id="maskX" min="0" max="100" value="50" data-unit="%">
+        </div>
+        <div class="slider-group">
+          <label>Position Y / Level: <span id="maskYVal">50</span>%</label>
+          <input type="range" id="maskY" min="0" max="100" value="50" data-unit="%">
+        </div>
+        <div class="slider-group">
+          <label>Size / Linear Angle: <span id="maskSizeVal">30</span></label>
+          <input type="range" id="maskSize" min="0" max="100" value="30">
+        </div>
+        <div class="slider-group">
+          <label>Mask Smooth Softness: <span id="maskBlurVal">30</span>%</label>
+          <input type="range" id="maskBlur" min="5" max="100" value="30" data-unit="%">
+        </div>
+        <div class="slider-group" style="grid-column: span 2;">
+          <label>Mask Overlay Exposure Drop: <span id="maskDarkVal">70</span>%</label>
+          <input type="range" id="maskDarkness" min="0" max="100" value="70" data-unit="%">
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 5: Text Overlay Control -->
+    <div class="control-section" style="border-left-color: #fdcb6e;">
+      <h3>Typography Overlay</h3>
+      <div style="margin-bottom: 8px;">
+        <label style="font-size: 12px; color:#ccc;">Watermark / Banner Text:</label>
+        <input type="text" id="textInput" placeholder="Enter custom overlay text...">
+      </div>
+      <div class="grid-inputs">
+        <div class="slider-group">
+          <label>Font Size: <span id="textSizeVal">40</span>px</label>
+          <input type="range" id="textSize" min="10" max="120" value="40" data-unit="px">
+        </div>
+        <div class="slider-group">
+          <label>Text Color Accent</label>
+          <input type="color" id="textColor" value="#ffffff">
+        </div>
+        <div class="slider-group">
+          <label>Text Pos X: <span id="textXVal">50</span>%</label>
+          <input type="range" id="textX" min="0" max="100" value="50" data-unit="%">
+        </div>
+        <div class="slider-group">
+          <label>Text Pos Y: <span id="textYVal">85</span>%</label>
+          <input type="range" id="textY" min="0" max="100" value="85" data-unit="%">
+        </div>
+      </div>
+    </div>
+    
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const upload = document.getElementById('upload');
+  let img = new Image();
+  let isRendering = false;
+
+  // Optimized RequestAnimationFrame Update Engine (Prevents mobile lag)
+  function queueRender() {
+    if (!isRendering) {
+      isRendering = true;
+      requestAnimationFrame(() => {
+        applyChanges();
+        isRendering = false;
+      });
+    }
+  }
+
+  // File Upload Logic
+  upload.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  img.onload = () => {
+    queueRender();
+  };
+
+  // Select all dynamic UI control components
+  const allInputs = document.querySelectorAll('.controls-panel input, .controls-panel select');
+  allInputs.forEach(input => {
+    input.addEventListener('input', () => {
+      updateLabels();
+      queueRender();
+    });
+  });
+
+  function updateLabels() {
+    allInputs.forEach(input => {
+      const valSpan = document.getElementById(input.id + 'Val');
+      if (valSpan) {
+        valSpan.innerText = input.value;
+      }
+    });
+  }
+
+  function applyChanges() {
+    if(!img.src || !img.complete) return;
+    
+    const rotation = parseInt(document.getElementById('rotation').value);
+    const rad = rotation * Math.PI / 180;
+    const absCos = Math.abs(Math.cos(rad));
+    const absSin = Math.abs(Math.sin(rad));
+    
+    // Set dynamic bounding box calculations
+    canvas.width = img.width * absCos + img.height * absSin;
+    canvas.height = img.width * absSin + img.height * absCos;
+    
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // --- STEP 1: RENDER BASE PHOTO WITH CORE FILTERS ---
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(rad);
+    
+    const b = document.getElementById('brightness').value;
+    const c = document.getElementById('contrast').value;
+    const s = document.getElementById('saturation').value;
+    const bl = document.getElementById('blur').value;
+    const g = document.getElementById('grayscale').value;
+    const se = document.getElementById('sepia').value;
+    const h = document.getElementById('hueRotate').value;
+    
+    ctx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%) blur(${bl}px) grayscale(${g}%) sepia(${se}%) hue-rotate(${h}deg)`;
+    ctx.drawImage(img, -img.width / 2, -img.height / 2);
+    ctx.restore();
+
+    // --- STEP 2: HARDWARE-ACCELERATED LIGHTROOM TEMPERATURE & TINT EXTENSION ---
+    const temp = parseInt(document.getElementById('temperature').value);
+    const tint = parseInt(document.getElementById('tint').value);
+    
+    if (temp !== 0 || tint !== 0) {
+      ctx.save();
+      // Temperature channel routing (Positive = Amber/Warmth, Negative = Blue/Cool)
+      if (temp > 0) {
+        ctx.fillStyle = `rgba(255, 165, 0, ${temp / 220})`;
+      } else if (temp < 0) {
+        ctx.fillStyle = `rgba(0, 120, 255, ${Math.abs(temp) / 220})`;
+      }
+      ctx.globalCompositeOperation = 'color';
+      if (temp !== 0) ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // Tint routing matrix (Positive = Magenta, Negative = Green/Emerald)
+      if (tint > 0) {
+        ctx.fillStyle = `rgba(255, 0, 255, ${tint / 260})`;
+      } else if (tint < 0) {
+        ctx.fillStyle = `rgba(0, 255, 100, ${Math.abs(tint) / 260})`;
+      }
+      ctx.globalCompositeOperation = 'soft-light';
+      if (tint !== 0) ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+
+    // --- STEP 3: CREATIVE MASKING SYSTEM ---
+    const maskType = document.getElementById('maskType').value;
+    const darkness = document.getElementById('maskDarkness').value / 100;
+
+    if (maskType === 'circle') {
+      ctx.save();
+      const mx = (document.getElementById('maskX').value / 100) * canvas.width;
+      const my = (document.getElementById('maskY').value / 100) * canvas.height;
+      const maxDim = Math.max(canvas.width, canvas.height);
+      
+      const rInner = (document.getElementById('maskSize').value / 100) * maxDim * 0.5;
+      const feather = (document.getElementById('maskBlur').value / 100) * maxDim * 0.4;
+      const rOuter = rInner + feather + 1;
+      
+      const grad = ctx.createRadialGradient(mx, my, rInner, mx, my, rOuter);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, `rgba(0,0,0,${darkness})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    } 
+    else if (maskType === 'linear') {
+      ctx.save();
+      // Graduated filter architecture mapped over canvas layout vectors
+      const posY = (document.getElementById('maskY').value / 100) * canvas.height;
+      const angle = (document.getElementById('maskSize').value / 100) * Math.PI * 2;
+      const span = (document.getElementById('maskBlur').value / 100) * canvas.height + 10;
+      
+      const x1 = canvas.width / 2 + Math.cos(angle) * (-span);
+      const y1 = posY + Math.sin(angle) * (-span);
+      const x2 = canvas.width / 2 + Math.cos(angle) * span;
+      const y2 = posY + Math.sin(angle) * span;
+      
+      const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, `rgba(0,0,0,${darkness})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+
+    // --- STEP 4: PRO VIGNETTE CONTROLS ---
+    const vignetteAmt = document.getElementById('vignette').value;
+    if (vignetteAmt > 0) {
+      ctx.save();
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const outerRad = Math.sqrt(cx*cx + cy*cy);
+      const innerRad = outerRad * (1 - vignetteAmt / 100);
+      
+      const vigGrad = ctx.createRadialGradient(cx, cy, innerRad, cx, cy, outerRad);
+      vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      vigGrad.addColorStop(1, `rgba(0,0,0,${vignetteAmt / 110})`);
+      ctx.fillStyle = vigGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+
+    // --- STEP 5: CUSTOM TYPOGRAPHY OVERLAY LAYER ---
+    const text = document.getElementById('textInput').value;
+    if(text) {
+      ctx.save();
+      const tSize = document.getElementById('textSize').value;
+      const tColor = document.getElementById('textColor').value;
+      const tx = (document.getElementById('textX').value / 100) * canvas.width;
+      const ty = (document.getElementById('textY').value / 100) * canvas.height;
+      
+      ctx.font = `bold ${tSize}px Arial, sans-serif`;
+      ctx.fillStyle = tColor;
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+      ctx.lineWidth = Math.max(3, tSize / 12);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      
+      ctx.strokeText(text, tx, ty);
+      ctx.fillText(text, tx, ty);
+      ctx.restore();
+    }
+  }
+
+  // Global Engine System Reset Routine
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    document.getElementById('brightness').value = 100;
+    document.getElementById('contrast').value = 100;
+    document.getElementById('saturation').value = 100;
+    document.getElementById('blur').value = 0;
+    document.getElementById('vignette').value = 0;
+    document.getElementById('temperature').value = 0;
+    document.getElementById('tint').value = 0;
+    document.getElementById('grayscale').value = 0;
+    document.getElementById('sepia').value = 0;
+    document.getElementById('hueRotate').value = 0;
+    document.getElementById('rotation').value = 0;
+    
+    document.getElementById('maskType').value = 'none';
+    document.getElementById('maskX').value = 50;
+    document.getElementById('maskY').value = 50;
+    document.getElementById('maskSize').value = 30;
+    document.getElementById('maskBlur').value = 30;
+    document.getElementById('maskDarkness').value = 70;
+    
+    document.getElementById('textInput').value = "";
+    document.getElementById('textSize').value = 40;
+    document.getElementById('textColor').value = "#ffffff";
+    document.getElementById('textX').value = 50;
+    document.getElementById('textY').value = 85;
+    
+    updateLabels();
+    queueRender();
+  });
+
+  // Safe High-Res Render Download Core
+  document.getElementById('btn-download').addEventListener('click', () => {
+    if(!img.src) {
+       alert("Pehle ek photo upload karein!");
+       return;
+    }
+    const link = document.createElement('a');
+    link.download = 'lightroom-pro-edit.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+</script>
+</body>
+</html>
